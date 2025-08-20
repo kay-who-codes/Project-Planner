@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Planner</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-color: #1e1e1e;
+            --text-color: #e0e0e0;
+            --danger-color: #f44336;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #42a5f5; /* Blue */
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background-color: var(--card-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .task-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            width: 100%;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #90caf9; /* Light Blue */
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            background-color: #2d2d2d;
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: var(--text-color);
+            font-size: 16px;
+        }
+        
+        button {
+            background-color: #42a5f5; /* Blue */
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            background-color: #90caf9; /* Light Blue */
+        }
+        
+        .btn-danger {
+            background-color: var(--danger-color);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #d32f2f;
+        }
+        
+        .task-list {
+            margin-top: 30px;
+        }
+        
+        .task-item {
+            background-color: #252525;
+            border-left: 4px solid currentColor;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            position: relative;
+        }
+        
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .task-title {
+            font-weight: bold;
+            font-size: 18px;
+        }
+        
+        .task-duration {
+            font-style: italic;
+        }
+        
+        .task-dependencies {
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        
+        .dependency-list {
+            list-style-type: none;
+            padding-left: 0;
+            margin-top: 5px;
+        }
+        
+        .dependency-list li {
+            padding: 3px 0;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #777;
+        }
+        
+        @media (min-width: 600px) {
+            button {
+                width: auto;
+                align-self: flex-end;
+            }
+        }
+        
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Project Planner</h1>
+        
+        <div class="card">
+            <h2>Add New Task</h2>
+            <form id="taskForm" class="task-form">
+                <div class="form-group">
+                    <label for="taskName">Task Name *</label>
+                    <input type="text" id="taskName" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="taskDuration">Duration (days) - leave blank if not applicable</label>
+                    <input type="number" id="taskDuration" min="1">
+                </div>
+                
+                <div class="form-group">
+                    <label for="taskDescription">Description</label>
+                    <textarea id="taskDescription" rows="2"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="taskDependencies">Depends On (hold Ctrl to select multiple)</label>
+                    <select id="taskDependencies" multiple size="3">
+                        <!-- Options will be added dynamically -->
+                    </select>
+                </div>
+                
+                <button type="submit">Add Task</button>
+            </form>
+        </div>
+        
+        <div class="card task-list">
+            <h2>Project Tasks</h2>
+            <div id="tasksContainer">
+                <div class="empty-state" id="emptyState">
+                    No tasks added yet. Start by adding your first task above.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const colorPalette = [
+            '#42a5f5',
+            '#ff7043',
+            '#49ca46',
+            '#ab47bc',
+            '#ffee58',
+            '#1be4df',
+            '#ffbe26',
+            '#5c30ba',
+            '#b8f940',
+            '#ff3737',
+            '#2124a3',
+            '#c7afda',
+            '#5c6bc0',
+            '#ed3fb9',
+            '#b8d68b',
+            '#a76d86',
+            '#ff6304',
+            '#6d2f23',
+            '#0a9292',
+            '#ff8a65',
+            '#2cc973',
+            '#f493f2',
+            '#ffffff',
+            '#8c8c8c'
+        ];
+        
+        let tasks = [];
+        let nextColorIndex = 0;
+        
+        document.getElementById('taskForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const taskName = document.getElementById('taskName').value;
+            const taskDuration = document.getElementById('taskDuration').value;
+            const taskDescription = document.getElementById('taskDescription').value;
+            
+            const dependenciesSelect = document.getElementById('taskDependencies');
+            const selectedDependencies = Array.from(dependenciesSelect.selectedOptions)
+                .map(option => option.value);
+            
+            const newTask = {
+                id: Date.now().toString(),
+                name: taskName,
+                description: taskDescription,
+                dependencies: selectedDependencies,
+                color: colorPalette[nextColorIndex % colorPalette.length]
+            };
+            
+            nextColorIndex++;
+            
+            // Only add duration if provided
+            if (taskDuration) {
+                newTask.duration = parseInt(taskDuration);
+            }
+            
+            tasks.push(newTask);
+            renderTasks();
+            updateDependenciesDropdown();
+            
+            // Reset form
+            document.getElementById('taskForm').reset();
+        });
+        
+        function renderTasks() {
+            const tasksContainer = document.getElementById('tasksContainer');
+            
+            if (tasks.length === 0) {
+                tasksContainer.innerHTML = `
+                    <div class="empty-state" id="emptyState">
+                        No tasks added yet. Start by adding your first task above.
+                    </div>
+                `;
+                return;
+            }
+            
+            tasksContainer.innerHTML = '';
+            
+            tasks.forEach(task => {
+                const dependencies = task.dependencies.map(depId => {
+                    const depTask = tasks.find(t => t.id === depId);
+                    return {
+                        name: depTask ? depTask.name : 'Unknown Task',
+                        color: depTask ? depTask.color : '#ffffff'
+                    };
+                });
+                
+                const taskElement = document.createElement('div');
+                taskElement.className = 'task-item';
+                taskElement.style.color = task.color;
+                
+                taskElement.innerHTML = `
+                    <div class="task-header">
+                        <div class="task-title">${task.name}</div>
+                        <button class="btn-danger" onclick="deleteTask('${task.id}')">Delete</button>
+                    </div>
+                    ${task.duration ? `<div class="task-duration">Duration: ${task.duration} day${task.duration !== 1 ? 's' : ''}</div>` : ''}
+                    ${task.description ? `<div>${task.description}</div>` : ''}
+                    ${dependencies.length > 0 ? `
+                        <div class="task-dependencies">
+                            Depends on:
+                            <ul class="dependency-list">
+                                ${dependencies.map(dep => 
+                                    `<li style="color: ${dep.color}">${dep.name}</li>`
+                                ).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                `;
+                
+                tasksContainer.appendChild(taskElement);
+            });
+        }
+        
+        function updateDependenciesDropdown() {
+            const dependenciesSelect = document.getElementById('taskDependencies');
+            dependenciesSelect.innerHTML = '';
+            
+            tasks.forEach(task => {
+                const option = document.createElement('option');
+                option.value = task.id;
+                option.textContent = task.name;
+                option.style.color = task.color;
+                dependenciesSelect.appendChild(option);
+            });
+        }
+        
+        function deleteTask(taskId) {
+            // First remove this task as a dependency from other tasks
+            tasks = tasks.map(task => ({
+                ...task,
+                dependencies: task.dependencies.filter(depId => depId !== taskId)
+            }));
+            
+            // Then remove the task itself
+            tasks = tasks.filter(task => task.id !== taskId);
+            
+            renderTasks();
+            updateDependenciesDropdown();
+        }
+    </script>
+</body>
+</html>
